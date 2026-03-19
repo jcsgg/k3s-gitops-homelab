@@ -1,0 +1,79 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: navidrome
+  namespace: audio-stack
+  labels:
+    app.kubernetes.io/name: navidrome
+    app.kubernetes.io/part-of: audio-stack
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate # Evita corrupção de banco SQLite travando o disco em 2 pods ao mesmo tempo
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: navidrome
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: navidrome
+    spec:
+      securityContext:
+        fsGroup: 1000
+        runAsUser: 1000
+        runAsGroup: 1000
+      containers:
+        - name: navidrome
+          image: deluan/navidrome:latest
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: 4533
+              protocol: TCP
+          env:
+            - name: ND_LOGLEVEL
+              value: "info"
+          resources:
+            requests:
+              cpu: "100m"
+              memory: "256Mi"
+            limits:
+              cpu: "500m"
+              memory: "1Gi"
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true # Prática supimpa de segurança
+          livenessProbe:
+            httpGet:
+              path: /ping
+              port: http
+            initialDelaySeconds: 10
+            periodSeconds: 15
+            timeoutSeconds: 5
+            failureThreshold: 3
+          readinessProbe:
+            httpGet:
+              path: /ping
+              port: http
+            initialDelaySeconds: 5
+            periodSeconds: 10
+            timeoutSeconds: 3
+            successThreshold: 1
+            failureThreshold: 3
+          volumeMounts:
+            - name: music-data
+              mountPath: /music
+              readOnly: true # Navidrome só lê, quem grava é o Lidarr!
+            - name: navidrome-config
+              mountPath: /data
+            - name: tmp-dir # Necessário porque deixamos o root filesystem read-only
+              mountPath: /tmp
+      volumes:
+        - name: music-data
+          persistentVolumeClaim:
+            claimName: music-data-pvc
+        - name: navidrome-config
+          persistentVolumeClaim:
+            claimName: navidrome-config-pvc
+        - name: tmp-dir
+          emptyDir: {}

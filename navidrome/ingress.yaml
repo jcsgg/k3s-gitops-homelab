@@ -1,0 +1,30 @@
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: navidrome-ingress
+  namespace: audio-stack
+  labels:
+    app.kubernetes.io/name: navidrome
+    app.kubernetes.io/part-of: audio-stack
+  annotations:
+    # Chama o cert-manager pro jogo
+    cert-manager.io/cluster-issuer: "letsencrypt-prod" # Ajuste para o nome do seu ClusterIssuer
+    # Dá o toque pro ExternalDNS apontar o IP do Cilium pro seu domínio
+    external-dns.alpha.kubernetes.io/hostname: "navidrome.jcsgg.com.br" 
+spec:
+  ingressClassName: cilium
+  tls:
+    - hosts:
+        - navidrome.jcsgg.com.br
+      secretName: navidrome-tls-secret # O cert-manager vai criar esse secret com o certificado
+  rules:
+    - host: navidrome.jcsgg.com.br
+      http:
+        paths:
+          - pathType: Prefix
+            path: /
+            backend:
+              service:
+                name: navidrome
+                port:
+                  number: 4533
